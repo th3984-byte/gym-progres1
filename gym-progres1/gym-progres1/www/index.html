@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<link rel="manifest" href="manifest.json">
+<title>Gym Progreso</title>
+<style>
+:root{--bg:#111827;--card:#1f2937;--tx:#f3f4f6;--mu:#9ca3af;--ac:#22c55e;--bd:#374151}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px system-ui,sans-serif;padding:env(safe-area-inset-top) 0 70px}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px}h1{font-size:18px;margin:0}
+button,select,input,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px}
+button{cursor:pointer}button.p{background:var(--ac);color:#000;border:0;font-weight:600}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;background:none;padding:14px}nav button.on{color:var(--ac);font-weight:600}
+main{padding:0 12px}.card{background:var(--card);border-radius:12px;padding:12px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.grid .h{color:var(--mu);font-size:12px}
+.d{aspect-ratio:1;border-radius:8px;border:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;cursor:pointer}
+.d.t{border-color:var(--ac)}.d.a{background:var(--ac);color:#000;font-weight:700}.d small{font-size:9px}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}.stats b{display:block;font-size:22px;color:var(--ac)}.stats span{color:var(--mu);font-size:12px}
+table{width:100%;border-collapse:collapse}th{font-size:11px;color:var(--mu);text-align:left}td{padding:2px}td input{width:100%;padding:6px}td.n input{width:52px}
+h3{margin:4px 0 8px;font-size:14px}.g{color:var(--ac);font-size:12px;margin:10px 0 2px;text-transform:uppercase}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:8px}.row>*{flex:1}
+svg{width:100%;height:150px}.mu{color:var(--mu)}
+</style></head><body>
+<header><h1>🏋️ Gym Progreso</h1><span class="mu" id="sub"></span></header>
+<main id="app"></main>
+<nav><button id="n1" class="on">Calendario</button><button id="n2">Progreso</button></nav>
+<script>
+const G=["Pecho","Espalda","Pierna","Hombro","Brazo","Core","Cardio","Otro"];
+const K="gymprogres1";let S={};try{S=JSON.parse(localStorage.getItem(K)||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id),app=$("app");
+const pad=n=>String(n).padStart(2,"0"),key=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let view="cal",cur=new Date(),sel=null,exSel="";cur.setDate(1);
+const att=()=>Object.keys(S).filter(k=>S[k].type).sort();
+function setNav(v){view=v;sel=null;$("n1").className=v=="cal"?"on":"";$("n2").className=v=="prog"?"on":"";render()}
+$("n1").onclick=()=>setNav("cal");$("n2").onclick=()=>setNav("prog");
+function render(){sel?editor():view=="cal"?calendar():progress()}
+function calendar(){
+ const y=cur.getFullYear(),m=cur.getMonth(),first=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate();
+ const mk=att().filter(k=>k.startsWith(`${y}-${pad(m+1)}`)).length,today=key(new Date());
+ let h=`<div class="card"><div class="row"><button id="pv">◀</button><b style="text-align:center">${cur.toLocaleDateString("es",{month:"long",year:"numeric"})}</b><button id="nx">▶</button></div><div class="grid">`;
+ "LMXJVSD".split("").forEach(d=>h+=`<div class="h">${d}</div>`);
+ for(let i=0;i<first;i++)h+="<div></div>";
+ for(let d=1;d<=days;d++){const k=`${y}-${pad(m+1)}-${pad(d)}`,s=S[k];h+=`<div class="d ${s?.type?"a":""} ${k==today?"t":""}" data-k="${k}">${d}<small>${s?.type?esc(s.type):""}</small></div>`}
+ h+=`</div></div><div class="card stats"><div><b>${mk}</b><span>sesiones este mes</span></div><div><b>${streak()}</b><span>racha (días)</span></div><div><b>${att().length}</b><span>total</span></div></div>`;
+ app.innerHTML=h;$("sub").textContent="";
+ $("pv").onclick=()=>{cur.setMonth(m-1);render()};$("nx").onclick=()=>{cur.setMonth(m+1);render()};
+ app.querySelectorAll(".d").forEach(e=>e.onclick=()=>{sel=e.dataset.k;render()});
+}
+function streak(){let n=0,d=new Date();if(!S[key(d)]?.type)d.setDate(d.getDate()-1);while(S[key(d)]?.type){n++;d.setDate(d.getDate()-1)}return n}
+function editor(){
+ const s=S[sel]=S[sel]||{type:"",rows:[]};
+ let h=`<div class="card"><div class="row"><button id="bk">← Volver</button><b>${sel}</b></div>
+ <div class="row"><label>Tipo de sesión</label><select id="ty"><option value="">Descanso / no fui</option>${G.map(g=>`<option ${s.type==g?"selected":""}>${g}</option>`).join("")}</select></div></div>`;
+ if(s.type){h+=`<div class="card"><h3>Ejercicios</h3>`;
+  G.forEach(g=>{const rs=s.rows.map((r,i)=>[r,i]).filter(([r])=>r.group==g);if(!rs.length)return;
+   h+=`<div class="g">${g}</div><table><tr><th>Ejercicio</th><th>Ser.</th><th>Rep.</th><th>Kg</th><th>Comentarios</th><th></th></tr>`;
+   rs.forEach(([r,i])=>h+=`<tr><td><input data-i="${i}" data-f="ex" value="${esc(r.ex)}"></td><td class="n"><input type="number" data-i="${i}" data-f="sets" value="${esc(r.sets)}"></td><td class="n"><input type="number" data-i="${i}" data-f="reps" value="${esc(r.reps)}"></td><td class="n"><input type="number" step="0.5" data-i="${i}" data-f="kg" value="${esc(r.kg)}"></td><td><input data-i="${i}" data-f="note" value="${esc(r.note)}"></td><td><button data-del="${i}">✕</button></td></tr>`);
+   h+="</table>"});
+  h+=`<div class="row" style="margin-top:12px"><select id="ng">${G.map(g=>`<option ${g==s.type?"selected":""}>${g}</option>`).join("")}</select><button class="p" id="add">+ Ejercicio</button></div></div>`}
+ app.innerHTML=h;
+ $("bk").onclick=()=>{if(!s.type&&!s.rows.length)delete S[sel];save();sel=null;render()};
+ $("ty").onchange=e=>{s.type=e.target.value;save();editor()};
+ if(s.type){$("add").onclick=()=>{s.rows.push({group:$("ng").value,ex:"",sets:"",reps:"",kg:"",note:""});save();editor()};
+  app.querySelectorAll("input[data-f]").forEach(e=>e.oninput=()=>{s.rows[e.dataset.i][e.dataset.f]=e.value;save()});
+  app.querySelectorAll("[data-del]").forEach(e=>e.onclick=()=>{s.rows.splice(e.dataset.del,1);save();editor()})}
+}
+function chart(pts,color){ // pts:[[label,val]]
+ if(!pts.length)return'<p class="mu">Sin datos todavía.</p>';
+ const W=320,H=140,mx=Math.max(...pts.map(p=>p[1]))||1,bw=W/pts.length;
+ return`<svg viewBox="0 0 ${W} ${H+20}">`+pts.map((p,i)=>{const bh=p[1]/mx*(H-16);return`<rect x="${i*bw+3}" y="${H-bh}" width="${bw-6}" height="${bh}" rx="3" fill="${color}"/><text x="${i*bw+bw/2}" y="${H-bh-3}" font-size="9" fill="#9ca3af" text-anchor="middle">${Math.round(p[1]*10)/10}</text><text x="${i*bw+bw/2}" y="${H+14}" font-size="9" fill="#9ca3af" text-anchor="middle">${p[0]}</text>`}).join("")+"</svg>";
+}
+function progress(){
+ const ks=att(),wk=[];const now=new Date();const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));
+ for(let i=7;i>=0;i--){const a=new Date(mon);a.setDate(mon.getDate()-7*i);const b=new Date(a);b.setDate(a.getDate()+7);
+  wk.push([`${a.getDate()}/${a.getMonth()+1}`,ks.filter(k=>k>=key(a)&&k<key(b)).length])}
+ const types={};ks.forEach(k=>types[S[k].type]=(types[S[k].type]||0)+1);
+ const exs=[...new Set(ks.flatMap(k=>S[k].rows.map(r=>r.ex.trim()).filter(Boolean)))].sort();
+ if(!exSel||!exs.includes(exSel))exSel=exs[0]||"";
+ const hist=ks.map(k=>{const rs=S[k].rows.filter(r=>r.ex.trim()==exSel);if(!rs.length)return null;
+  return[k.slice(5).replace("-","/"),Math.max(...rs.map(r=>+r.kg||0)),rs.reduce((t,r)=>t+(+r.sets||0)*(+r.reps||0)*(+r.kg||0),0)]}).filter(Boolean).slice(-10);
+ app.innerHTML=`<div class="card stats"><div><b>${ks.length}</b><span>sesiones</span></div><div><b>${streak()}</b><span>racha</span></div><div><b>${(ks.length/Math.max(1,(Date.now()-new Date(ks[0]||Date.now()))/6048e5)).toFixed(1)}</b><span>por semana</span></div></div>
+ <div class="card"><h3>Asistencia por semana (últimas 8)</h3>${chart(wk,"#22c55e")}</div>
+ <div class="card"><h3>Sesiones por grupo muscular</h3>${chart(Object.entries(types),"#38bdf8")}</div>
+ <div class="card"><h3>Progreso por ejercicio</h3>${exs.length?`<select id="ex" style="width:100%;margin-bottom:8px">${exs.map(e=>`<option ${e==exSel?"selected":""}>${esc(e)}</option>`).join("")}</select><div class="mu">Peso máximo (kg)</div>${chart(hist.map(h=>[h[0],h[1]]),"#f59e0b")}<div class="mu">Volumen (series×reps×kg)</div>${chart(hist.map(h=>[h[0],h[2]]),"#a78bfa")}`:'<p class="mu">Apunta ejercicios en el calendario para ver tu progreso.</p>'}</div>`;
+ if(exs.length)$("ex").onchange=e=>{exSel=e.target.value;progress()};
+}
+render();if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script></body></html>
